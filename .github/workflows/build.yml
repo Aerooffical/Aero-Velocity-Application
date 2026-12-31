@@ -15,8 +15,10 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout SHA-256 repository
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch main "https://github.com{{ github.repository }}.git" .
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
