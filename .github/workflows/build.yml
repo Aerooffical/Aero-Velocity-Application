@@ -18,7 +18,7 @@ jobs:
       - name: Checkout SHA-256 repository
         shell: pwsh
         run: |
-          git clone --depth 1 --branch main "https://github.com{{ github.repository }}.git" .
+          git clone --depth 1 --branch main "https://github.com" .
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable

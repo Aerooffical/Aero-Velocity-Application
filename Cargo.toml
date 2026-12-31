@@ -1,21 +1,12 @@
 [workspace]
-members = ["crates/flow-core", "crates/aero-velocity-app"]
 resolver = "2"
+members = ["crates/flow-core", "crates/aero-velocity-app"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
-
-[workspace.dependencies]
-anyhow = "1"
-rayon = "1.10"
-eframe = "0.29"
-flow-core = { path = "crates/flow-core" }
 
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 1
-
-[profile.dev.package.flow-core]
-opt-level = 3

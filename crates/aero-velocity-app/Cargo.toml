@@ -1,12 +1,13 @@
 [package]
-name = "aero-velocity-app"
+name = "aero-velocity"
 version.workspace = true
 edition.workspace = true
+
+[dependencies]
+eframe = "0.29"
+flow-core = { path = "../flow-core" }
+rfd = "0.15"
 
 [[bin]]
 name = "aero-velocity"
 path = "src/main.rs"
-
-[dependencies]
-eframe.workspace = true
-flow-core.workspace = true
