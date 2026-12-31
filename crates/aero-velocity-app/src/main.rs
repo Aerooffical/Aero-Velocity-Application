@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+const RUBY_EMBLEM_PNG: &[u8] = include_bytes!("../../../assets/aero-ruby.png");
+
 use eframe::egui::{
     self, Align, Align2, Color32, FontId, Key, Layout, Margin, Modifiers, PointerButton, Pos2,
     Rect, RichText, Sense, Shape, Stroke, Vec2,
@@ -446,8 +448,17 @@ impl App {
                 RichText::new("VELOCITY")
                     .strong()
                     .size(17.0)
-                    .color(Color32::WHITE),
+                                        .color(Color32::WHITE),
             );
+            let emblem_id = egui::Id::new("aero_velocity_emblem_tex");
+            let tex = ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(emblem_id)).unwrap_or_else(|| {
+                let t = load_emblem(ctx);
+                ctx.data_mut(|d| d.insert_temp(emblem_id, t.clone()));
+                t
+            });
+            let aspect = tex.aspect_ratio().max(0.2);
+            ui.add_space(4.0);
+            ui.image((tex.id(), egui::vec2(26.0 * aspect, 26.0)));
             ui.add_space(10.0);
             if ui.button("Import Video").clicked() {
                 let dialog = rfd::FileDialog::new().add_filter("Video", VIDEO_TYPES);
@@ -1381,6 +1392,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Aero Velocity 1.0.0")
+            .with_icon(load_window_icon())
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([1100.0, 720.0]),
         ..Default::default()
@@ -1390,4 +1402,91 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| { apply_theme(&cc.egui_ctx); Ok(Box::new(App::new(&cc.egui_ctx))) }),
     )
+}
+
+fn clean_ruby_rgba() -> (u32, u32, Vec<u8>) {
+    let Ok(decoded) = image::load_from_memory(RUBY_EMBLEM_PNG) else {
+        return (1, 1, vec![0, 0, 0, 0]);
+    };
+    let mut img = decoded.to_rgba8();
+    let (w, h) = img.dimensions();
+    let mut visited = vec![false; (w * h) as usize];
+    let mut stack = Vec::new();
+    let is_bg = |p: &image::Rgba<u8>| -> bool {
+        p[3] < 20 || (p[0] > 235 && p[1] > 235 && p[2] > 235)
+    };
+    for x in 0..w {
+        for y in [0, h.saturating_sub(1)] {
+            let idx = (y * w + x) as usize;
+            if !visited[idx] && is_bg(img.get_pixel(x, y)) {
+                visited[idx] = true;
+                stack.push((x, y));
+            }
+        }
+    }
+    for y in 0..h {
+        for x in [0, w.saturating_sub(1)] {
+            let idx = (y * w + x) as usize;
+            if !visited[idx] && is_bg(img.get_pixel(x, y)) {
+                visited[idx] = true;
+                stack.push((x, y));
+            }
+        }
+    }
+    while let Some((cx, cy)) = stack.pop() {
+        img.put_pixel(cx, cy, image::Rgba([0, 0, 0, 0]));
+        for (dx, dy) in [(-1i32, 0), (1, 0), (0, -1), (0, 1)] {
+            let nx = cx as i32 + dx;
+            let ny = cy as i32 + dy;
+            if nx >= 0 && ny >= 0 && (nx as u32) < w && (ny as u32) < h {
+                let ux = nx as u32;
+                let uy = ny as u32;
+                let idx = (uy * w + ux) as usize;
+                if !visited[idx] && is_bg(img.get_pixel(ux, uy)) {
+                    visited[idx] = true;
+                    stack.push((ux, uy));
+                }
+            }
+        }
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0u32, 0u32);
+    for y in 0..h {
+        for x in 0..w {
+            if img.get_pixel(x, y)[3] > 10 {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+    if min_x <= max_x && min_y <= max_y {
+        let (cw, ch) = (max_x - min_x + 1, max_y - min_y + 1);
+        let cropped = image::imageops::crop_imm(&img, min_x, min_y, cw, ch).to_image();
+        (cw, ch, cropped.into_raw())
+    } else {
+        (w, h, img.into_raw())
+    }
+}
+
+fn load_window_icon() -> egui::IconData {
+    let (cw, ch, rgba) = clean_ruby_rgba();
+    let side = cw.max(ch);
+    let mut sq = vec![0u8; (side * side * 4) as usize];
+    let ox = (side - cw) / 2;
+    let oy = (side - ch) / 2;
+    for y in 0..ch {
+        for x in 0..cw {
+            let src = ((y * cw + x) * 4) as usize;
+            let dst = (((y + oy) * side + (x + ox)) * 4) as usize;
+            sq[dst..dst + 4].copy_from_slice(&rgba[src..src + 4]);
+        }
+    }
+    egui::IconData { rgba: sq, width: side, height: side }
+}
+
+fn load_emblem(ctx: &egui::Context) -> egui::TextureHandle {
+    let (w, h, rgba) = clean_ruby_rgba();
+    let color = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
+    ctx.load_texture("aero_velocity_emblem", color, egui::TextureOptions::LINEAR)
 }

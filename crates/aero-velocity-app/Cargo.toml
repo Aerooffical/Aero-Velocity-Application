@@ -8,6 +8,10 @@ eframe = "0.29"
 flow-core = { path = "../flow-core" }
 rfd = "0.15"
 
+image = { version = "0.25", default-features = false, features = ["png"] }
 [[bin]]
 name = "aero-velocity"
 path = "src/main.rs"
+
+[build-dependencies]
+winres = "0.1"
